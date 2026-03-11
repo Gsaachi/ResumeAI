@@ -1,70 +1,107 @@
-# Getting Started with Create React App
+# ResumeAI — AI-Powered Resume Builder
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+## Tech Stack
+- React 18, inline CSS
+- Supabase (PostgreSQL database + authentication)
+- Groq API (Llama 3) for AI features
+- localStorage for caching
+- Browser Print API for PDF export
 
-## Available Scripts
+## Setup
 
-In the project directory, you can run:
+### 1. Create React app
+```bash
+npx create-react-app resume-app
+cd resume-app
+npm install @supabase/supabase-js
+```
+Delete the `src/` folder, copy in the provided `src/` folder.
 
-### `npm start`
+### 2. Set up Supabase (free)
+1. Go to supabase.com → create a free account → new project
+2. Go to **SQL Editor** → New Query → paste and run:
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+```sql
+create table resumes (
+  id uuid default gen_random_uuid() primary key,
+  user_id uuid references auth.users(id) on delete cascade not null,
+  data jsonb not null default '{}',
+  updated_at timestamptz default now(),
+  constraint resumes_user_id_key unique (user_id)
+);
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+alter table resumes enable row level security;
 
-### `npm test`
+create policy "select own resume" on resumes for select using (auth.uid() = user_id);
+create policy "insert own resume" on resumes for insert with check (auth.uid() = user_id);
+create policy "update own resume" on resumes for update using (auth.uid() = user_id);
+```
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+3. Go to **Settings → API** → copy Project URL and anon key
+4. Paste them in `src/utils/supabase.js`
+5. Go to **Authentication → Providers → Email** → turn off "Confirm email"
 
-### `npm run build`
+### 3. Set up Groq API key (free AI)
+1. Go to console.groq.com → sign up free
+2. Create an API key
+3. Paste it in `src/utils/ai.js`
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+### 4. Run
+```bash
+npm start
+```
+Opens at http://localhost:3000
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+## Features
+- Email login / signup (Supabase Auth)
+- Resume data saved to Supabase database per user
+- Load your resume from any device after login
+- 8-section resume editor (Personal, Summary, Experience, Education, Skills, Projects, Certifications, Template)
+- AI summary generation, experience improvement, skill suggestions (Groq + Llama 3)
+- 3 resume templates — Classic, Minimal (both free), Executive (paid $9.99)
+- Payment modal simulation
+- PDF download via browser print
+- Auto-save as you type, Reset button, Logout
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+## Assumptions
+- Payment is UI demo only — no real Stripe integration
+- AI key is in the frontend — in production it should go through a backend proxy
+- One resume per user account
+- PDF export uses browser print — server-side generation (e.g. Puppeteer) would be more consistent in production
 
-### `npm run eject`
-
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
-
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
-
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
-
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
-
-## Learn More
-
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
-
-To learn React, check out the [React documentation](https://reactjs.org/).
-
-### Code Splitting
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
-
-### Analyzing the Bundle Size
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
-
-### Making a Progressive Web App
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
-
-### Advanced Configuration
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
-
-### Deployment
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
-
-### `npm run build` fails to minify
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+## File Structure
+```
+src/
+├── App.jsx                          # Auth check, screen routing (auth → editor → preview)
+├── index.js                         # React entry point
+│
+├── hooks/
+│   └── useResume.js                 # Resume state, saves to Supabase + localStorage cache
+│
+├── utils/
+│   ├── supabase.js                  # Supabase client setup
+│   ├── ai.js                        # Groq API calls (summary, experience, skills)
+│   └── constants.js                 # Templates config, nav tabs, empty resume shape
+│
+├── components/
+│   ├── AuthPage.jsx                 # Login / signup screen
+│   ├── Sidebar.jsx                  # Nav, completion bar, user email, logout, generate
+│   ├── SharedUI.jsx                 # Reusable: Field, Button, Toast, ItemCard, AddButton
+│   └── PaymentModal.jsx             # Card form UI with processing + success states
+│
+├── pages/
+│   ├── PersonalPage.jsx
+│   ├── SummaryPage.jsx              # AI generate summary
+│   ├── ExperiencePage.jsx           # AI improve description
+│   ├── EducationPage.jsx
+│   ├── SkillsPage.jsx               # AI suggest skills
+│   ├── ProjectsPage.jsx
+│   ├── CertificationsPage.jsx
+│   ├── TemplatePage.jsx             # Template picker + payment modal
+│   └── PreviewPage.jsx              # Full resume preview + PDF download
+│
+└── templates/
+    ├── ClassicTemplate.jsx          # Dark navy sidebar (free)
+    ├── MinimalTemplate.jsx          # Clean white ATS-friendly (free)
+    └── ExecutiveTemplate.jsx        # Dark luxury (paid — $9.99)
+```
